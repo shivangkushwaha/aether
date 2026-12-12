@@ -1,3 +1,4 @@
+
 from sqlalchemy import select, delete
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -24,8 +25,8 @@ async def save_knowledge_chunks(
     ]
 
     db.add_all(records)
-    await db.commit()
 
+    # Commit is managed by the ingestion service.
     return len(records)
 
 
@@ -52,6 +53,5 @@ async def delete_chunks_by_source(
         )
     )
 
-    await db.commit()
-
+    # Commit is managed by the ingestion service.
     return result.rowcount or 0

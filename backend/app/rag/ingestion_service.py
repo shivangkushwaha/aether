@@ -1,3 +1,4 @@
+
 import logging
 
 from app.db.database import AsyncSessionLocal
@@ -34,9 +35,23 @@ async def ingest_knowledge_base() -> dict:
                 "content": chunk,
             })
 
+    # Never delete existing knowledge if no replacement chunks
+    # were generated.
+    if not prepared_chunks:
+        raise ValueError(
+            "No knowledge chunks generated. "
+            "Existing knowledge was not modified."
+        )
+
+    # Generate embeddings before opening the transaction.
     embeddings = generate_embeddings([
         chunk["content"] for chunk in prepared_chunks
     ])
+
+    if len(embeddings) != len(prepared_chunks):
+        raise ValueError(
+            "Embedding count does not match chunk count."
+        )
 
     for chunk, embedding in zip(
         prepared_chunks,
@@ -45,16 +60,25 @@ async def ingest_knowledge_base() -> dict:
     ):
         chunk["embedding"] = embedding
 
+    sources = {
+        document["source"]
+        for document in documents
+    }
+
     async with AsyncSessionLocal() as db:
         try:
-            # Replace existing chunks for these sources.
-            for source in {doc["source"] for doc in documents}:
+            # Delete old chunks for all current sources.
+            for source in sources:
                 await delete_chunks_by_source(db, source)
 
+            # Insert replacement chunks.
             stored_count = await save_knowledge_chunks(
                 db,
                 prepared_chunks,
             )
+
+            # Commit all changes together.
+            await db.commit()
 
         except Exception:
             await db.rollback()
