@@ -67,7 +67,7 @@ async def custom_swagger_ui():
             "displayRequestDuration": True,
             "filter": True,
             "persistAuthorization": True,
-            "docExpansion": "full",
+            "docExpansion": "partial",
             "defaultModelsExpandDepth": 1,
             "defaultModelExpandDepth": 2,
             "syntaxHighlight": {

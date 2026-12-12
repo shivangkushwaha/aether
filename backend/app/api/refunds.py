@@ -4,7 +4,10 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.db.database import get_db
 from app.db.models import Customer
-from app.core.dependencies import get_current_customer
+from app.core.dependencies import (
+    get_current_customer,
+    require_permission,
+)
 from app.services.refund_service import prepare_refund
 from app.schemas.responses import success_response
 
@@ -14,7 +17,10 @@ router = APIRouter(
 )
 
 
-@router.post("/prepare/{order_number}")
+@router.post(
+    "/prepare/{order_number}",
+    dependencies=[Depends(require_permission("refund.prepare"))],
+)
 async def prepare_order_refund(
     order_number: str,
     request: Request,

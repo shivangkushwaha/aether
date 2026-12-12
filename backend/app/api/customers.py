@@ -1,4 +1,6 @@
+
 from fastapi import APIRouter, Depends, Request
+from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.db.database import get_db
@@ -8,26 +10,49 @@ from app.services.customer_service import (
 )
 from app.schemas.responses import success_response
 from app.core.exceptions import AppException
-
-from app.core.dependencies import get_current_customer
-from app.db.models import Customer
+from app.core.dependencies import get_current_user, require_permission
+from app.db.models import User, Customer
 
 router = APIRouter(prefix="/customers", tags=["Customers"])
 
 
-@router.get("/{email}")
-async def read_customer(
-    email: str,
-    request: Request,
-    current_customer: Customer = Depends(get_current_customer),
-    db: AsyncSession = Depends(get_db),
+async def enforce_customer_access(
+    db: AsyncSession,
+    current_user: User,
+    requested_email: str,
 ):
-    if email.lower() != current_customer.email.lower():
+    """Restrict customer accounts to their own customer record."""
+    if current_user.user_type != "customer":
+        return
+
+    result = await db.execute(
+        select(Customer).where(Customer.user_id == current_user.id)
+    )
+    own_customer = result.scalar_one_or_none()
+
+    if (
+        not own_customer
+        or own_customer.email.lower() != requested_email.lower()
+    ):
         raise AppException(
             message="You cannot access another customer's data",
             code="FORBIDDEN",
             status_code=403,
         )
+
+
+@router.get(
+    "/{email}",
+    dependencies=[Depends(require_permission("customer.read"))],
+)
+async def read_customer(
+    email: str,
+    request: Request,
+    current_user: User = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+):
+    await enforce_customer_access(db, current_user, email)
+
     customer = await get_customer_by_email(db, email)
 
     if not customer:
@@ -60,19 +85,17 @@ async def read_customer(
     )
 
 
-@router.get("/{email}/tickets")
+@router.get(
+    "/{email}/tickets",
+    dependencies=[Depends(require_permission("ticket.read"))],
+)
 async def read_customer_tickets(
     email: str,
     request: Request,
+    current_user: User = Depends(get_current_user),
     db: AsyncSession = Depends(get_db),
-    current_customer: Customer = Depends(get_current_customer),
 ):
-    if email.lower() != current_customer.email.lower():
-        raise AppException(
-            message="You cannot access another customer's data",
-            code="FORBIDDEN",
-            status_code=403,
-        )
+    await enforce_customer_access(db, current_user, email)
 
     customer = await get_customer_by_email(db, email)
 

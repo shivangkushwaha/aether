@@ -19,11 +19,350 @@ from app.db.models import (
     SupportTicket,
     ReturnRequest,
     Refund,
+    User,
+    Role,
+    Permission,
+    UserRole,
+    RolePermission,
 )
 
+from app.core.security import hash_password
 fake = Faker("en_IN")
 random.seed(42)
 Faker.seed(42)
+
+
+# Development-only default credentials.
+# Never use these defaults in production.
+DEFAULT_CUSTOMER_PASSWORD = "Aether@12345"
+DEFAULT_ADMIN_PASSWORD = "AetherAdmin@2026!"
+
+
+PERMISSIONS = {
+    "customer.read": "View customer information",
+    "customer.update": "Update customer information",
+
+    "order.read": "View orders",
+    "order.update": "Update order information",
+
+    "ticket.create": "Create support tickets",
+    "ticket.read": "View support tickets",
+    "ticket.update": "Update support tickets",
+    "ticket.assign": "Assign support tickets",
+    "ticket.close": "Close support tickets",
+
+    "return.create": "Create return requests",
+    "return.read": "View return requests",
+    "return.approve": "Approve return requests",
+    "return.reject": "Reject return requests",
+
+    "refund.prepare": "Prepare refund requests",
+    "refund.read": "View refunds",
+    "refund.approve": "Approve refunds",
+    "refund.reject": "Reject refunds",
+    "refund.execute": "Execute approved refunds",
+    "refund.reconcile": "Reconcile refund execution",
+
+    "approval.read": "View approval requests",
+    "approval.decide": "Make approval decisions",
+
+    "user.read": "View users",
+    "user.create": "Create users",
+    "user.update": "Update users",
+    "user.deactivate": "Deactivate users",
+
+    "role.read": "View roles",
+    "role.create": "Create roles",
+    "role.update": "Update roles",
+    "role.delete": "Delete roles",
+    "role.assign": "Assign roles to users",
+
+    "permission.read": "View permissions",
+    "permission.create": "Create permissions",
+    "permission.update": "Update permissions",
+
+    "knowledge.read": "View knowledge base",
+    "knowledge.create": "Create knowledge documents",
+    "knowledge.update": "Update knowledge documents",
+    "knowledge.delete": "Delete knowledge documents",
+
+    "agent.run": "Run AI agent",
+    "agent.read": "View agent executions",
+
+    "audit.read": "View audit logs",
+}
+
+
+ROLE_DEFINITIONS = {
+    "admin": {
+        "description": "Full application administration",
+        "permissions": list(PERMISSIONS.keys()),
+    },
+
+    "customer": {
+        "description": "Standard customer access",
+        "permissions": [
+            "order.read",
+            "ticket.create",
+            "ticket.read",
+            "return.create",
+            "return.read",
+            "refund.read",
+            "customer.read"   
+        ],
+    },
+
+    "support_agent": {
+        "description": "Customer support operations",
+        "permissions": [
+            "customer.read",
+            "order.read",
+            "ticket.create",
+            "ticket.read",
+            "ticket.update",
+            "ticket.assign",
+            "ticket.close",
+            "return.read",
+            "refund.prepare",
+            "refund.read",
+            "approval.read",
+        ],
+    },
+
+    "refund_reviewer": {
+        "description": "Refund review and approval",
+        "permissions": [
+            "customer.read",
+            "order.read",
+            "refund.read",
+            "refund.approve",
+            "refund.reject",
+            "approval.read",
+            "approval.decide",
+        ],
+    },
+
+    "fulfillment_agent": {
+        "description": "Order fulfillment operations",
+        "permissions": [
+            "customer.read",
+            "order.read",
+            "order.update",
+        ],
+    },
+}
+
+
+async def seed_rbac(db):
+    """
+    Idempotently seed permissions, roles, role assignments,
+    customer user accounts, and the initial admin account.
+    """
+
+    now = datetime.now(timezone.utc)
+
+    # 1. Create or update permissions.
+    permission_records = {}
+
+    for code, description in PERMISSIONS.items():
+        permission = await db.scalar(
+            select(Permission).where(Permission.code == code)
+        )
+
+        if permission is None:
+            permission = Permission(
+                id=uuid.uuid4(),
+                code=code,
+                description=description,
+            )
+            db.add(permission)
+        else:
+            permission.description = description
+
+        permission_records[code] = permission
+
+    await db.flush()
+
+    # 2. Create or update roles.
+    role_records = {}
+
+    for role_name, definition in ROLE_DEFINITIONS.items():
+        role = await db.scalar(
+            select(Role).where(Role.name == role_name)
+        )
+
+        if role is None:
+            role = Role(
+                id=uuid.uuid4(),
+                name=role_name,
+                description=definition["description"],
+                is_active=True,
+            )
+            db.add(role)
+        else:
+            role.description = definition["description"]
+            role.is_active = True
+
+        role_records[role_name] = role
+
+    await db.flush()
+
+    # 3. Ensure every configured role has its permissions.
+    # Existing custom assignments are preserved.
+    for role_name, definition in ROLE_DEFINITIONS.items():
+        role = role_records[role_name]
+
+        for permission_code in definition["permissions"]:
+            permission = permission_records[permission_code]
+
+            assignment = await db.get(
+                RolePermission,
+                {
+                    "role_id": role.id,
+                    "permission_id": permission.id,
+                },
+            )
+
+            if assignment is None:
+                db.add(
+                    RolePermission(
+                        role_id=role.id,
+                        permission_id=permission.id,
+                    )
+                )
+
+    await db.flush()
+
+    # 4. Create or update the initial admin account.
+    admin_email = "admin@aether.demo"
+
+    admin = await db.scalar(
+        select(User).where(User.email == admin_email)
+    )
+
+    if admin is None:
+        admin = User(
+            id=uuid.uuid4(),
+            full_name="AETHER Administrator",
+            email=admin_email,
+            password_hash=hash_password(DEFAULT_ADMIN_PASSWORD),
+            user_type="staff",
+            is_active=True,
+            email_verified_at=now,
+        )
+        db.add(admin)
+        await db.flush()
+    else:
+        admin.is_active = True
+
+        if not admin.password_hash:
+            admin.password_hash = hash_password(
+                DEFAULT_ADMIN_PASSWORD
+            )
+
+        if not admin.email_verified_at:
+            admin.email_verified_at = now
+
+    admin_role = role_records["admin"]
+
+    admin_assignment = await db.get(
+        UserRole,
+        {
+            "user_id": admin.id,
+            "role_id": admin_role.id,
+        },
+    )
+
+    if admin_assignment is None:
+        db.add(
+            UserRole(
+                user_id=admin.id,
+                role_id=admin_role.id,
+            )
+        )
+
+    await db.flush()
+
+    # 5. Link existing customers to shared User accounts.
+    customers = (
+        await db.scalars(select(Customer))
+    ).all()
+
+    customer_role = role_records["customer"]
+
+    for customer in customers:
+
+        user = None
+
+        if customer.user_id:
+            user = await db.get(User, customer.user_id)
+
+        if user is None:
+            user = await db.scalar(
+                select(User).where(User.email == customer.email)
+            )
+
+        if user is None:
+            user = User(
+                id=customer.id,
+                full_name=customer.full_name,
+                email=customer.email,
+                password_hash=(
+                    customer.password_hash
+                    or hash_password(DEFAULT_CUSTOMER_PASSWORD)
+                ),
+                user_type="customer",
+                is_active=customer.is_active,
+                email_verified_at=(
+                    customer.email_verified_at or now
+                ),
+            )
+            db.add(user)
+            await db.flush()
+
+        else:
+            # Synchronize profile information without overwriting
+            # existing passwords.
+            user.full_name = customer.full_name
+            user.is_active = customer.is_active
+            user.user_type = "customer"
+
+            if not user.password_hash:
+                user.password_hash = (
+                    customer.password_hash
+                    or hash_password(DEFAULT_CUSTOMER_PASSWORD)
+                )
+
+            if not user.email_verified_at:
+                user.email_verified_at = (
+                    customer.email_verified_at or now
+                )
+
+        customer.user_id = user.id
+
+        assignment = await db.get(
+            UserRole,
+            {
+                "user_id": user.id,
+                "role_id": customer_role.id,
+            },
+        )
+
+        if assignment is None:
+            db.add(
+                UserRole(
+                    user_id=user.id,
+                    role_id=customer_role.id,
+                )
+            )
+
+    await db.flush()
+
+    print("RBAC and user seed completed.")
+    print(f"Permissions: {len(PERMISSIONS)}")
+    print(f"Roles: {len(ROLE_DEFINITIONS)}")
+    print(f"Customer accounts synchronized: {len(customers)}")
+    print(f"Admin account: {admin_email}")
 
 
 async def seed_database():
@@ -37,7 +376,13 @@ async def seed_database():
         )
 
         if existing:
-            print("Demo data already exists. Skipping seed.")
+            # Business demo data already exists.
+            # Still synchronize RBAC and user accounts.
+            await seed_rbac(db)
+            await db.commit()
+
+            print("Demo business data already exists.")
+            print("RBAC and user accounts synchronized.")
             return
 
         customers = []
@@ -79,6 +424,8 @@ async def seed_database():
         db.add_all(customers)
         db.add_all(products)
         await db.flush()
+        # Create shared users and assign customer roles.
+        await seed_rbac(db)
 
         orders = []
         order_items = []

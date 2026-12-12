@@ -4,7 +4,10 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.db.database import get_db
 from app.db.models import Customer
-from app.core.dependencies import get_current_customer
+from app.core.dependencies import (
+    get_current_customer,
+    require_permission,
+)
 from app.services.return_service import (
     check_return_eligibility,
     create_return_request,
@@ -16,7 +19,10 @@ from app.schemas.returns import ReturnRequestCreate
 router = APIRouter(prefix="/returns", tags=["Returns"])
 
 
-@router.get("/eligibility/{order_number}")
+@router.get(
+    "/eligibility/{order_number}",
+    dependencies=[Depends(require_permission("return.read"))],
+)
 async def return_eligibility(
     order_number: str,
     request: Request,
@@ -43,7 +49,10 @@ async def return_eligibility(
     )
 
 
-@router.post("/{order_number}")
+@router.post(
+    "/{order_number}",
+    dependencies=[Depends(require_permission("return.create"))],
+)
 async def submit_return_request(
     order_number: str,
     payload: ReturnRequestCreate,
