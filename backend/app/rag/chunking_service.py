@@ -15,7 +15,6 @@ def chunk_text(
         if chunk_size is None
         else chunk_size
     )
-
     chunk_overlap = (
         settings.CHUNK_OVERLAP
         if chunk_overlap is None
@@ -23,9 +22,7 @@ def chunk_text(
     )
 
     if chunk_size <= 0:
-        raise ValueError(
-            "chunk_size must be greater than zero"
-        )
+        raise ValueError("chunk_size must be greater than zero")
 
     if chunk_overlap < 0 or chunk_overlap >= chunk_size:
         raise ValueError(
@@ -33,93 +30,123 @@ def chunk_text(
             "and smaller than chunk_size"
         )
 
-    # Preserve paragraph and Markdown boundaries.
     text = text.replace("\r\n", "\n").replace("\r", "\n")
     text = re.sub(r"[ \t]+", " ", text)
-    text = re.sub(r"\n{3,}", "\n\n", text)
-    text = text.strip()
+    text = re.sub(r"\n{3,}", "\n\n", text).strip()
 
     if not text:
         return []
 
+    lines = text.splitlines()
+
     chunks = []
-    start = 0
-    text_length = len(text)
+    current = ""
+    active_heading = ""
 
-    while start < text_length:
+    def flush_chunk():
+        nonlocal current
 
-        end = min(start + chunk_size, text_length)
+        if current.strip():
+            chunks.append(current.strip())
 
-        if end < text_length:
+        current = ""
 
-            # Prefer natural boundaries near the end
-            # of the current chunk.
-            search_start = start + chunk_size // 2
+    def add_content(content: str):
+        nonlocal current
 
-            boundaries = [
-                "\n\n",
-                "\n",
-                ". ",
-                "? ",
-                "! ",
-                "; ",
-                " ",
-            ]
+        content = content.strip()
+        if not content:
+            return
 
-            positions = [
-                text.rfind(
-                    boundary,
-                    search_start,
-                    end,
-                )
-                for boundary in boundaries
-            ]
+        prefix = (
+            f"{active_heading}\n"
+            if active_heading and not content.startswith("#")
+            else ""
+        )
 
-            valid_positions = [
-                position
-                for position in positions
-                if position > start
-            ]
+        candidate_content = f"{prefix}{content}".strip()
 
-            if valid_positions:
-                boundary_position = max(valid_positions)
+        candidate = (
+            f"{current}\n{content}".strip()
+            if current
+            else candidate_content
+        )
 
-                # Include punctuation, exclude whitespace.
-                if text[boundary_position] == ".":
-                    end = boundary_position + 1
-                elif text[boundary_position] in "?!":
-                    end = boundary_position + 1
-                else:
-                    end = boundary_position
+        if len(candidate) <= chunk_size:
+            current = candidate
+            return
+
+        flush_chunk()
+
+        # Every new chunk receives its section heading.
+        current = candidate_content
+
+    def process_paragraph(paragraph: list[str]):
+        if not paragraph:
+            return
+
+        content = " ".join(paragraph).strip()
+
+        if len(content) <= chunk_size:
+            add_content(content)
+            return
+
+        sentences = re.split(r"(?<=[.!?])\s+", content)
+
+        for sentence in sentences:
+            sentence = sentence.strip()
+
+            if not sentence:
+                continue
+
+            if len(sentence) > chunk_size:
+                words = sentence.split()
+                part = ""
+
+                for word in words:
+                    candidate = f"{part} {word}".strip()
+
+                    if len(candidate) > chunk_size and part:
+                        add_content(part)
+                        part = word
+                    else:
+                        part = candidate
+
+                if part:
+                    add_content(part)
 
             else:
-                # If no boundary exists, extend to the next
-                # whitespace instead of splitting a word.
-                next_space = text.find(" ", end)
+                add_content(sentence)
 
-                if next_space != -1:
-                    end = next_space
-                else:
-                    end = text_length
+    paragraph = []
 
-        chunk = text[start:end].strip()
+    for line in lines:
+        stripped = line.strip()
 
-        if chunk:
-            chunks.append(chunk)
+        if not stripped:
+            process_paragraph(paragraph)
+            paragraph = []
+            continue
 
-        if end >= text_length:
-            break
+        if stripped.startswith("#"):
+            process_paragraph(paragraph)
+            paragraph = []
 
-        # Calculate the next starting position with overlap.
-        next_start = max(start + 1, end - chunk_overlap)
+            flush_chunk()
+            active_heading = stripped
+            add_content(active_heading)
+            continue
 
-        # Never start a chunk in the middle of a word.
-        while (
-            next_start < text_length
-            and not text[next_start - 1].isspace()
-        ):
-            next_start += 1
+        if stripped.startswith(("- ", "* ", "+ ")):
+            process_paragraph(paragraph)
+            paragraph = []
 
-        start = next_start
+            add_content(stripped)
+            continue
+
+        paragraph.append(stripped)
+
+    process_paragraph(paragraph)
+    flush_chunk()
 
     return chunks

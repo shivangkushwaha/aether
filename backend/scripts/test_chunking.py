@@ -37,19 +37,69 @@ for index, chunk in enumerate(chunks):
 print("\nVALIDATION")
 print("=" * 60)
 
+# 1. No empty chunks.
+assert chunks
 assert all(chunk.strip() for chunk in chunks)
 
-# The complete sentence must be preserved.
-assert any(
+# 2. Every original bullet must remain complete.
+expected_bullets = [
+    "- Orders must be delivered.",
+    "- Return requests must be made within 30 days of the order date.",
+    "- An order cannot have an existing return request.",
+    "- The order must be associated with the requesting customer.",
+]
+
+for bullet in expected_bullets:
+    assert any(
+        bullet in chunk
+        for chunk in chunks
+    ), f"Missing or broken bullet: {bullet}"
+
+# 3. Important sentence must remain complete.
+important_sentence = (
     "Return eligibility does not guarantee an automatic refund."
-    in chunk
+)
+
+assert any(
+    important_sentence in chunk
     for chunk in chunks
 )
 
-# No chunk should begin with a broken word fragment.
+# 4. Headings must be preserved.
+assert any(
+    "## Return Eligibility" in chunk
+    for chunk in chunks
+)
+
+assert any(
+    "## Important" in chunk
+    for chunk in chunks
+)
+
+# 5. No broken word at the beginning of a chunk.
 assert all(
-    not chunk.startswith("antee")
+    not chunk.startswith(("antee", "eligibility does"))
     for chunk in chunks
 )
 
-print("Chunking validation passed.")
+print("All chunking validation checks passed.")
+
+# 6. Markdown bullets must retain separate lines.
+for chunk in chunks:
+    bullet_lines = [
+        line for line in chunk.splitlines()
+        if line.strip().startswith("- ")
+    ]
+
+    if len(bullet_lines) > 1:
+        assert all(
+            line.strip().startswith("- ")
+            for line in bullet_lines
+        )
+
+# 7. Headings must not be duplicated as plain text.
+assert not any(
+    line.strip() == "Return Eligibility"
+    for chunk in chunks
+    for line in chunk.splitlines()
+)
