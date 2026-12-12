@@ -1,5 +1,5 @@
 
-from typing import TypedDict
+from typing import TypedDict, Literal
 
 
 class SupportState(TypedDict):
@@ -9,7 +9,17 @@ class SupportState(TypedDict):
     intent: str | None
     response: str | None
     history: list[dict]
+
+    # RAG workflow
     retrieved_context: list[dict]
+    retrieval_scores: list[float]
+    retrieved_sources: list[dict]
+    retrieval_status: Literal[
+        "pending",
+        "found",
+        "not_found",
+        "error",
+    ] | None
 
     # Ticket workflow
     pending_ticket: dict | None
