@@ -1,13 +1,17 @@
+
 from fastapi import APIRouter, Depends, Request
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.db.database import get_db
-from app.services.return_service import check_return_eligibility
+from app.db.models import Customer
+from app.core.dependencies import get_current_customer
+from app.services.return_service import (
+    check_return_eligibility,
+    create_return_request,
+)
 from app.schemas.responses import success_response
 from app.core.exceptions import AppException
-
 from app.schemas.returns import ReturnRequestCreate
-from app.services.return_service import create_return_request
 
 router = APIRouter(prefix="/returns", tags=["Returns"])
 
@@ -16,11 +20,13 @@ router = APIRouter(prefix="/returns", tags=["Returns"])
 async def return_eligibility(
     order_number: str,
     request: Request,
+    current_customer: Customer = Depends(get_current_customer),
     db: AsyncSession = Depends(get_db),
 ):
     result = await check_return_eligibility(
         db=db,
         order_number=order_number,
+        customer_id=current_customer.id,
     )
 
     if result is None:
@@ -36,17 +42,20 @@ async def return_eligibility(
         request=request,
     )
 
+
 @router.post("/{order_number}")
 async def submit_return_request(
     order_number: str,
     payload: ReturnRequestCreate,
     request: Request,
+    current_customer: Customer = Depends(get_current_customer),
     db: AsyncSession = Depends(get_db),
 ):
     return_request = await create_return_request(
         db=db,
         order_number=order_number,
         reason=payload.reason,
+        customer_id=current_customer.id,
     )
 
     data = {

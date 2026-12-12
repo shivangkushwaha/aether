@@ -1,4 +1,4 @@
-from uuid import uuid4
+from uuid import UUID
 from datetime import datetime, timezone
 
 from sqlalchemy import select
@@ -20,6 +20,7 @@ from app.core.exceptions import AppException
 async def prepare_refund(
     db: AsyncSession,
     order_number: str,
+    customer_id: UUID,
 ):
     # 1. Find order
     result = await db.execute(
@@ -35,7 +36,12 @@ async def prepare_refund(
             "ORDER_NOT_FOUND",
             404,
         )
-
+    if order.customer_id != customer_id:
+        raise AppException(
+            "You cannot request a refund for another customer's order",
+            "FORBIDDEN",
+            403,
+        )
     if order.status.lower() != "delivered":
         raise AppException(
             "Only delivered orders can be refunded",

@@ -1,0 +1,216 @@
+
+/* =================================
+   AETHER SWAGGER THEME SYSTEM
+================================= */
+
+body {
+    --bg: #0b1120;
+    --surface: #111827;
+    --surface2: #172033;
+    --border: #263449;
+    --text: #e2e8f0;
+    --muted: #94a3b8;
+    --code: #020617;
+
+    background: var(--bg) !important;
+    color: var(--text) !important;
+}
+
+body[data-aether-theme="light"] {
+    --bg: #f4f7fb;
+    --surface: #ffffff;
+    --surface2: #eef2f7;
+    --border: #d5deea;
+    --text: #172033;
+    --muted: #64748b;
+    --code: #e9eef5;
+}
+
+body[data-aether-theme="midnight"] {
+    --bg: #100f20;
+    --surface: #19172d;
+    --surface2: #25213e;
+    --border: #393255;
+    --text: #eeeafa;
+    --muted: #b5aaca;
+    --code: #100d1d;
+}
+
+/* Main page */
+
+.swagger-ui {
+    background: var(--bg) !important;
+    color: var(--text) !important;
+}
+
+.swagger-ui .wrapper {
+    max-width: 1400px;
+}
+
+.swagger-ui .topbar {
+    background: var(--surface) !important;
+    border-bottom: 1px solid var(--border);
+}
+
+.swagger-ui .info .title,
+.swagger-ui .info p,
+.swagger-ui .info li,
+.swagger-ui .opblock-tag,
+.swagger-ui label,
+.swagger-ui .parameter__name,
+.swagger-ui .response-col_status,
+.swagger-ui .response-col_description {
+    color: var(--text) !important;
+}
+
+/* Sections */
+
+.swagger-ui .scheme-container,
+.swagger-ui section.models,
+.swagger-ui .opblock,
+.swagger-ui .opblock-body,
+.swagger-ui .responses-wrapper {
+    background: var(--surface) !important;
+    color: var(--text) !important;
+    box-shadow: none;
+}
+
+.swagger-ui .opblock-section-header {
+    background: var(--surface2) !important;
+}
+
+.swagger-ui .opblock-section-header h4,
+.swagger-ui .opblock-summary-description,
+.swagger-ui .opblock-summary-path {
+    color: var(--text) !important;
+}
+
+.swagger-ui .opblock {
+    border-radius: 9px;
+    margin-bottom: 12px;
+}
+
+.swagger-ui .opblock .opblock-summary {
+    border-color: var(--border) !important;
+}
+
+/* FIX: SCHEMAS / MODELS */
+
+.swagger-ui section.models,
+.swagger-ui section.models * {
+    color: var(--text);
+}
+
+.swagger-ui section.models .model-box,
+.swagger-ui section.models .model-container,
+.swagger-ui section.models .model-box-control,
+.swagger-ui section.models .model {
+    background: transparent !important;
+    color: var(--text) !important;
+}
+
+.swagger-ui section.models .model-title,
+.swagger-ui section.models .model,
+.swagger-ui section.models .model-toggle,
+.swagger-ui section.models .prop,
+.swagger-ui section.models .prop-type,
+.swagger-ui section.models .model-hint,
+.swagger-ui section.models .model-box-control span {
+    color: var(--text) !important;
+    background-color: transparent !important;
+}
+
+.swagger-ui section.models button,
+.swagger-ui section.models button span {
+    color: var(--text) !important;
+    background: transparent !important;
+}
+
+.swagger-ui section.models .model-box {
+    border: 1px solid var(--border);
+    border-radius: 7px;
+}
+
+.swagger-ui section.models .model-container {
+    border-bottom: 1px solid var(--border);
+}
+
+.swagger-ui section.models svg {
+    fill: var(--muted) !important;
+}
+
+/* Inputs */
+
+.swagger-ui input,
+.swagger-ui textarea,
+.swagger-ui select {
+    background: var(--surface2) !important;
+    color: var(--text) !important;
+    border: 1px solid var(--border) !important;
+    border-radius: 6px;
+}
+
+/* Code and response panels */
+
+.swagger-ui .highlight-code,
+.swagger-ui .microlight,
+.swagger-ui pre {
+    background: var(--code) !important;
+    color: var(--text) !important;
+}
+
+.swagger-ui .model-box {
+    background: var(--surface2) !important;
+}
+
+/* Buttons */
+
+.swagger-ui .btn.execute {
+    background: #2563eb !important;
+    color: #ffffff !important;
+    border-color: #2563eb !important;
+}
+
+.swagger-ui .btn.authorize {
+    color: #22c55e !important;
+    border-color: #22c55e !important;
+}
+
+.swagger-ui .btn.authorize svg {
+    fill: #22c55e !important;
+}
+
+/* Tables */
+
+.swagger-ui table thead tr td,
+.swagger-ui table thead tr th {
+    color: var(--text) !important;
+    border-color: var(--border) !important;
+}
+
+.swagger-ui .markdown p,
+.swagger-ui .markdown li {
+    color: var(--muted) !important;
+}
+
+/* Theme switcher */
+
+#aether-theme-switcher {
+    position: fixed;
+    top: 12px;
+    right: 24px;
+    z-index: 99999;
+    padding: 9px 13px;
+    border: 1px solid #475569;
+    border-radius: 8px;
+    background: #172033;
+    color: #ffffff;
+    font-size: 13px;
+    font-weight: 600;
+    cursor: pointer;
+    box-shadow: 0 4px 15px rgba(0,0,0,.25);
+}
+
+#aether-theme-switcher:hover {
+    border-color: #60a5fa;
+}

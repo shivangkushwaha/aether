@@ -1,33 +1,3 @@
-
-# from fastapi import FastAPI
-# from app.core.config import settings
-# from app.api.health import router as health_router
-
-# app = FastAPI(
-#     title=settings.APP_NAME,
-#     description="AETHER Autonomous Customer Support Intelligence",
-#     version="0.1.0"
-# )
-
-# app.include_router(health_router)
-
-# @app.get("/")
-# async def root():
-#     return {
-#         "project": "AETHER",
-#         "description": "Autonomous Customer Support Intelligence",
-#         "status": "running"
-#     }
-
-
-# @app.get("/health")
-# async def health_check():
-#     return {
-#         "status": "healthy",
-#         "application": settings.APP_NAME,
-#         "environment": settings.APP_ENV
-#     }import uuid
-
 import uuid
 import logging
 
@@ -53,9 +23,11 @@ from app.api import refund_reconciliation
 from app.api.chat import router as chat_router
 from app.api import auth
 
+from fastapi.staticfiles import StaticFiles
+from fastapi.openapi.docs import get_swagger_ui_html
 from fastapi.exceptions import RequestValidationError
 from starlette.exceptions import HTTPException as StarletteHTTPException
-
+from fastapi.responses import HTMLResponse
 
 
 from app.core.logging_config import setup_logging
@@ -71,7 +43,113 @@ app = FastAPI(
     title=settings.APP_NAME,
     description="AETHER Autonomous Customer Support Intelligence",
     version="0.1.0",
+    docs_url=None,
 )
+app.mount(
+    "/static",
+    StaticFiles(directory="app/static"),
+    name="static",
+)
+
+
+
+@app.get("/docs", include_in_schema=False)
+async def custom_swagger_ui():
+
+    swagger_response = get_swagger_ui_html(
+        openapi_url=app.openapi_url,
+        title=f"{app.title} - API Documentation",
+        swagger_css_url=(
+            "https://cdn.jsdelivr.net/npm/swagger-ui-dist@5/swagger-ui.css"
+        ),
+        swagger_ui_parameters={
+            "deepLinking": True,
+            "displayRequestDuration": True,
+            "filter": True,
+            "persistAuthorization": True,
+            "docExpansion": "full",
+            "defaultModelsExpandDepth": 1,
+            "defaultModelExpandDepth": 2,
+            "syntaxHighlight": {
+                "theme": "obsidian",
+            },
+        },
+    )
+
+    html = swagger_response.body.decode("utf-8")
+
+    html = html.replace(
+        "</head>",
+        '<link rel="stylesheet" href="/static/swagger-dark.css"></head>',
+    )
+
+    theme_script = """
+    <script>
+    (() => {
+        const themes = ["dark", "light", "midnight"];
+        const labels = {
+            dark: "🌙 Dark",
+            light: "☀️ Light",
+            midnight: "🌌 Midnight"
+        };
+
+        const saved = localStorage.getItem("aether-theme");
+        let current = themes.includes(saved) ? saved : "dark";
+
+        function applyTheme() {
+            document.body.dataset.aetherTheme = current;
+
+            const switcher = document.getElementById(
+                "aether-theme-switcher"
+            );
+
+            if (switcher) {
+                switcher.value = current;
+            }
+        }
+
+        function createSwitcher() {
+            if (!document.body || document.getElementById(
+                "aether-theme-switcher"
+            )) return;
+
+            const select = document.createElement("select");
+            select.id = "aether-theme-switcher";
+            select.setAttribute("aria-label", "Choose Swagger theme");
+
+            themes.forEach(theme => {
+                const option = document.createElement("option");
+                option.value = theme;
+                option.textContent = labels[theme];
+                select.appendChild(option);
+            });
+
+            select.addEventListener("change", event => {
+                current = event.target.value;
+                localStorage.setItem("aether-theme", current);
+                applyTheme();
+            });
+
+            document.body.appendChild(select);
+            applyTheme();
+        }
+
+        if (document.readyState === "loading") {
+            document.addEventListener(
+                "DOMContentLoaded",
+                createSwitcher
+            );
+        } else {
+            createSwitcher();
+        }
+    })();
+    </script>
+    """
+
+    html = html.replace("</body>", theme_script + "</body>")
+
+    return HTMLResponse(content=html)
+
 
 # Register global exception handlers
 app.add_exception_handler(AppException, app_exception_handler)
